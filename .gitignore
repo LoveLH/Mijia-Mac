@@ -1,0 +1,27 @@
+# Swift / Xcode / Build artifacts
+.build/
+.swiftpm/
+build/
+*.app
+*.dSYM.zip
+*.dSYM
+
+# Python environment & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# macOS & IDE
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sensitive runtime credentials & logs
+auth.json
+auth.json.corrupt
+.env
+*.log
