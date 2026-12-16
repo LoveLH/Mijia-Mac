@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "MijiaBar",
+    name: "HomePulse",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "MijiaBar", targets: ["MijiaBar"])
+        .executable(name: "HomePulse", targets: ["HomePulse"])
     ],
     targets: [
         .executableTarget(
-            name: "MijiaBar",
+            name: "HomePulse",
             path: "Sources/MijiaBar"
         )
     ]

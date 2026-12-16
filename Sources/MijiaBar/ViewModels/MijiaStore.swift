@@ -1,12 +1,19 @@
 import Foundation
 import SwiftUI
 
+enum HubRoute: Equatable {
+    case hub
+    case wifi
+    case mijia
+}
+
 @MainActor
 final class MijiaStore: ObservableObject {
     static let allHomes = "全部家庭"
     static let allRooms = "全部"
     static let scenesTab = "场景"
 
+    @Published var route: HubRoute = .hub
     @Published var viewState: AppViewState = .loading("正在连接米家服务…")
     @Published var userId: String = ""
     @Published var qrLoginURL: String?
@@ -30,12 +37,45 @@ final class MijiaStore: ObservableObject {
     @Published var busyPropKeys: Set<String> = []
     @Published var isRefreshing = false
     @Published var isPinned = false
+    @Published var showInDock: Bool = UserDefaults.standard.bool(forKey: "showInDock") {
+        didSet {
+            UserDefaults.standard.set(showInDock, forKey: "showInDock")
+            onDockVisibilityChanged?(showInDock)
+        }
+    }
     @Published var toast: ToastMessage?
+    @Published var wifiSnapshot: WifiSnapshot?
+    @Published var isWifiSpeedtesting = false
+    @Published var isWifiSwitchingCarrier = false
+    @Published var isWifiRefreshingCloud = false
+    @Published var wifiLayoutTick = 0
+
+    func bumpWifiLayout() {
+        wifiLayoutTick &+= 1
+    }
+
+    func openRoute(_ target: HubRoute) {
+        activeDetailDevice = nil
+        activeDetailData = nil
+        route = target
+    }
+
+    func navigateBack() {
+        if activeDetailDevice != nil {
+            closeDeviceDetail()
+        } else if route != .hub {
+            route = .hub
+        }
+    }
+
+    var onDockVisibilityChanged: ((Bool) -> Void)?
+    var onOpenPanelRequested: (() -> Void)?
 
     private let bridge = MijiaBridgeClient()
     private var qrPollTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
+    private var wifiPollTask: Task<Void, Never>?
     private var isPanelVisible = false
 
     func bootstrap() {
@@ -43,7 +83,10 @@ final class MijiaStore: ObservableObject {
             do {
                 try bridge.start()
                 _ = try await bridge.call(method: "ping")
-                await checkLoginAndLoad()
+                startWifiPolling()
+                async let wifiInit: Void = refreshWifiStatus()
+                async let mijiaInit: Void = checkLoginAndLoad()
+                _ = await (wifiInit, mijiaInit)
             } catch {
                 viewState = .error(error.localizedDescription)
             }
@@ -53,6 +96,7 @@ final class MijiaStore: ObservableObject {
     func shutdown() {
         qrPollTask?.cancel()
         pollTask?.cancel()
+        wifiPollTask?.cancel()
         toastTask?.cancel()
         bridge.shutdown()
     }
@@ -61,6 +105,7 @@ final class MijiaStore: ObservableObject {
         isPanelVisible = visible
         if visible {
             startBackgroundPolling()
+            Task { await refreshWifiStatus() }
             if case .ready = viewState {
                 Task { await refreshLiveStates() }
             }
@@ -341,6 +386,154 @@ final class MijiaStore: ObservableObject {
               let idx = data.properties.firstIndex(where: { $0.name == "on" }) else { return }
         data.properties[idx].value = .bool(on)
         activeDetailData = data
+    }
+
+    func handleDeepLink(_ url: URL) {
+        guard url.scheme == "homepulse" || url.scheme == "mijiabar" else { return }
+        let action = url.host ?? ""
+        let targetDid = url.pathComponents.dropFirst().first ?? ""
+
+        switch action {
+        case "open":
+            route = .hub
+            onOpenPanelRequested?()
+        case "wifi":
+            openRoute(.wifi)
+            onOpenPanelRequested?()
+        case "mijia":
+            openRoute(.mijia)
+            onOpenPanelRequested?()
+        case "toggle":
+            if let dev = devices.first(where: { $0.did == targetDid }) {
+                togglePower(for: dev)
+            } else {
+                onOpenPanelRequested?()
+            }
+        case "device":
+            openRoute(.mijia)
+            onOpenPanelRequested?()
+            if let dev = devices.first(where: { $0.did == targetDid }) {
+                openDeviceDetail(for: dev)
+            }
+        default:
+            onOpenPanelRequested?()
+        }
+    }
+
+    // MARK: - ZTE F50 Pro & Seecom WiFi Monitor
+
+    func refreshWifiStatus() async {
+        do {
+            let res = try await bridge.call(method: "wifi_status")
+            if let snap = WifiSnapshot.parse(from: res) {
+                wifiSnapshot = snap
+            }
+        } catch {
+            // Keep existing snapshot on transient error
+        }
+    }
+
+    func runWifiSpeedtest() {
+        guard !isWifiSpeedtesting else { return }
+        isWifiSpeedtesting = true
+        Task {
+            defer { isWifiSpeedtesting = false }
+            do {
+                let res = try await bridge.call(method: "wifi_speedtest")
+                let mbps = (res["rx_mbps"] as? NSNumber)?.doubleValue ?? 0
+                await refreshWifiStatus()
+                showToast(String(format: "直连实测下行 ↓ %.2f Mbps", mbps))
+            } catch {
+                showToast("测速失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    func switchWifiCarrier(to target: String) {
+        guard !isWifiSwitchingCarrier else { return }
+        isWifiSwitchingCarrier = true
+        Task {
+            defer { isWifiSwitchingCarrier = false }
+            do {
+                let res = try await bridge.call(method: "wifi_switch_carrier", params: ["target": target])
+                let msg = res["message"] as? String ?? "已下发切卡指令"
+                showToast(msg)
+                await refreshWifiStatus()
+            } catch {
+                showToast("切卡失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    func configureWifiCloud(rawInput: String, shortcode: String, completion: @escaping (Bool) -> Void) {
+        Task {
+            do {
+                let res = try await bridge.call(
+                    method: "wifi_cloud_config",
+                    params: ["raw_input": rawInput, "shortcode": shortcode]
+                )
+                await refreshWifiStatus()
+                showToast(res["message"] as? String ?? "云端 API 已接入")
+                completion(true)
+            } catch {
+                showToast("接入失败：\(error.localizedDescription)", isError: true)
+                completion(false)
+            }
+        }
+    }
+
+    func clearWifiCloudToken() {
+        Task {
+            do {
+                _ = try await bridge.call(method: "wifi_cloud_config", params: ["clear": true])
+                await refreshWifiStatus()
+                showToast("已清除本地云端 Token")
+            } catch {
+                showToast("清除失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    func triggerWifiCloudRefresh() {
+        guard !isWifiRefreshingCloud else { return }
+        isWifiRefreshingCloud = true
+        Task {
+            defer { isWifiRefreshingCloud = false }
+            do {
+                let res = try await bridge.call(method: "wifi_cloud_refresh")
+                await refreshWifiStatus()
+                showToast(res["message"] as? String ?? "云端用量已同步")
+            } catch {
+                showToast("云端刷新失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    func saveWifiManualSync(usedGb: Double, totalGb: Double) {
+        Task {
+            do {
+                let res = try await bridge.call(
+                    method: "wifi_manual_sync",
+                    params: ["used_gb": usedGb, "total_gb": totalGb]
+                )
+                await refreshWifiStatus()
+                showToast(res["message"] as? String ?? "已校准基线")
+            } catch {
+                showToast("校准失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    private func startWifiPolling() {
+        wifiPollTask?.cancel()
+        wifiPollTask = Task {
+            while !Task.isCancelled {
+                let delay: Double = isPanelVisible ? 2.0 : 15.0
+                try? await Task.sleep(for: .seconds(delay))
+                if Task.isCancelled { break }
+                await refreshWifiStatus()
+            }
+        }
     }
 
     func runScene(_ scene: MijiaScene) {

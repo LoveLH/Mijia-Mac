@@ -14,9 +14,9 @@ enum BridgeError: LocalizedError {
              .remote(let msg):
             return msg
         case .processNotRunning:
-            return "本地米家服务进程未运行"
+            return "HomePulse 本地服务进程未运行"
         case .invalidResponse:
-            return "本地米家服务返回格式异常"
+            return "HomePulse 本地服务返回格式异常"
         }
     }
 }
@@ -96,11 +96,12 @@ final class MijiaBridgeClient: @unchecked Sendable {
 
         let proc = Process()
         proc.executableURL = pythonURL
-        proc.arguments = ["-u", scriptURL.path]
+        proc.arguments = ["-B", "-u", scriptURL.path]
 
         var env = ProcessInfo.processInfo.environment
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         proc.environment = env
 
         let stdinPipe = Pipe()
@@ -179,10 +180,20 @@ final class MijiaBridgeClient: @unchecked Sendable {
     private func resolvePythonURL() throws -> URL {
         let fm = FileManager.default
         var candidates: [String] = []
+        if let custom = ProcessInfo.processInfo.environment["HOMEPULSE_PYTHON"], !custom.isEmpty {
+            candidates.append(custom)
+        }
         if let custom = ProcessInfo.processInfo.environment["MIJIABAR_PYTHON"], !custom.isEmpty {
             candidates.append(custom)
         }
         if let resourcePath = Bundle.main.resourceURL {
+            let pathHint = resourcePath.appendingPathComponent("python_path.txt")
+            if let rawHint = try? String(contentsOf: pathHint, encoding: .utf8) {
+                let trimmed = rawHint.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    candidates.append(trimmed)
+                }
+            }
             candidates.append(resourcePath.appendingPathComponent("venv/bin/python").path)
         }
         if let execURL = Bundle.main.executableURL {

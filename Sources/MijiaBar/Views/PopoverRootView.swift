@@ -23,9 +23,12 @@ struct PopoverRootView: View {
                 if let detailDevice = store.activeDetailDevice {
                     DeviceDetailSheet(device: detailDevice, store: store)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
-                } else {
+                } else if store.route == .wifi {
+                    WifiDetailView(store: store)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                } else if store.route == .mijia {
                     VStack(spacing: 12) {
-                        headerBar
+                        mijiaHeaderBar
 
                         switch store.viewState {
                         case .loading(let message):
@@ -35,14 +38,20 @@ struct PopoverRootView: View {
                         case .error(let message):
                             errorView(message)
                         case .ready:
-                            readyContent
+                            mijiaReadyContent
                         }
+                    }
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                } else {
+                    VStack(spacing: 12) {
+                        hubHeaderBar
+                        HubHomeView(store: store)
                     }
                     .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
             .padding(16)
-            .frame(width: 392)
+            .frame(width: 384)
             .liquidGlassPanel(cornerRadius: 20)
 
             // Click-outside dismissal layer for custom glass menus
@@ -57,8 +66,8 @@ struct PopoverRootView: View {
                     }
             }
 
-            // Custom Liquid Glass More Menu
-            if showMoreMenu && store.activeDetailDevice == nil {
+            // Custom Liquid Glass More Menu (Hub level)
+            if showMoreMenu && store.route == .hub && store.activeDetailDevice == nil {
                 VStack {
                     HStack {
                         Spacer()
@@ -71,8 +80,8 @@ struct PopoverRootView: View {
                 .transition(.scale(scale: 0.94, anchor: .topTrailing).combined(with: .opacity))
             }
 
-            // Custom Liquid Glass Home Menu
-            if showHomeMenu && store.activeDetailDevice == nil {
+            // Custom Liquid Glass Home Menu (Mijia level)
+            if showHomeMenu && store.route == .mijia && store.activeDetailDevice == nil {
                 VStack {
                     HStack {
                         homeGlassMenu
@@ -81,7 +90,7 @@ struct PopoverRootView: View {
                     Spacer()
                 }
                 .padding(.top, 52)
-                .padding(.leading, 118)
+                .padding(.leading, 134)
                 .transition(.scale(scale: 0.94, anchor: .topLeading).combined(with: .opacity))
             }
 
@@ -107,10 +116,15 @@ struct PopoverRootView: View {
                 .allowsHitTesting(false)
             }
         }
+        .animation(.easeInOut(duration: 0.18), value: store.route)
         .animation(.easeInOut(duration: 0.18), value: store.activeDetailDevice?.did)
         .animation(.easeOut(duration: 0.15), value: showMoreMenu)
         .animation(.easeOut(duration: 0.15), value: showHomeMenu)
         .animation(.easeOut(duration: 0.16), value: store.toast?.id)
+        .onChange(of: store.route) { _, _ in
+            showMoreMenu = false
+            showHomeMenu = false
+        }
         .onChange(of: store.activeDetailDevice?.did) { _, newVal in
             if newVal != nil {
                 showMoreMenu = false
@@ -119,7 +133,9 @@ struct PopoverRootView: View {
         }
     }
 
-    private var headerBar: some View {
+    // MARK: - Level 1 Hub Header
+
+    private var hubHeaderBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 ZStack {
@@ -131,22 +147,98 @@ struct PopoverRootView: View {
                         .foregroundStyle(GlassPalette.accent(scheme))
                 }
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("米家控制")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(GlassPalette.primaryText(scheme))
+                Text("HomePulse")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(GlassPalette.primaryText(scheme))
+            }
+
+            Spacer()
+
+            Button {
+                showMoreMenu = false
+                Task {
+                    await store.refreshWifiStatus()
                     if case .ready = store.viewState {
-                        Text("\(onlineCount) 台在线")
-                            .font(.system(size: 11.5))
-                            .monospacedDigit()
-                            .foregroundStyle(GlassPalette.secondaryText(scheme))
+                        await store.loadDevicesAndScenes()
                     }
+                }
+            } label: {
+                if store.isRefreshing {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(GlassPalette.primaryText(scheme))
+                }
+            }
+            .buttonStyle(GlassIconButtonStyle(size: 28))
+            .help("刷新")
+
+            Button {
+                showMoreMenu = false
+                store.isPinned.toggle()
+            } label: {
+                Image(systemName: store.isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(store.isPinned ? Color.white : GlassPalette.primaryText(scheme))
+            }
+            .buttonStyle(GlassIconButtonStyle(size: 28, highlighted: store.isPinned))
+            .help(store.isPinned ? "取消置顶" : "置顶浮窗")
+
+            Button {
+                showMoreMenu.toggle()
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(showMoreMenu ? Color.white : GlassPalette.primaryText(scheme))
+            }
+            .buttonStyle(GlassIconButtonStyle(size: 28, highlighted: showMoreMenu))
+            .help("更多")
+        }
+    }
+
+    // MARK: - Level 2 Mijia Header
+
+    private var mijiaHeaderBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                store.navigateBack()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 11.5, weight: .bold))
+                    Text("返回")
+                        .font(.system(size: 12.5, weight: .semibold))
+                }
+                .foregroundStyle(GlassPalette.primaryText(scheme))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(GlassPalette.clearGlassFill(scheme))
+                .clipShape(Capsule())
+                .overlay {
+                    Capsule().strokeBorder(
+                        Color.white.opacity(scheme == .dark ? 0.14 : 0.65),
+                        lineWidth: 0.8
+                    )
+                }
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("米家")
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(GlassPalette.primaryText(scheme))
+                if case .ready = store.viewState {
+                    Text("\(onlineCount) 台在线")
+                        .font(.system(size: 11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(GlassPalette.secondaryText(scheme))
                 }
             }
 
             if case .ready = store.viewState, store.homes.count > 1 {
                 Button {
-                    showMoreMenu = false
                     showHomeMenu.toggle()
                 } label: {
                     HStack(spacing: 4) {
@@ -175,7 +267,6 @@ struct PopoverRootView: View {
 
             if case .ready = store.viewState {
                 Button {
-                    showMoreMenu = false
                     showHomeMenu = false
                     Task { await store.loadDevicesAndScenes() }
                 } label: {
@@ -189,80 +280,64 @@ struct PopoverRootView: View {
                     }
                 }
                 .buttonStyle(GlassIconButtonStyle(size: 28))
-                .help("刷新设备")
+                .help("刷新米家设备")
             }
-
-            Button {
-                showMoreMenu = false
-                showHomeMenu = false
-                store.isPinned.toggle()
-            } label: {
-                Image(systemName: store.isPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(store.isPinned ? Color.white : GlassPalette.primaryText(scheme))
-            }
-            .buttonStyle(GlassIconButtonStyle(size: 28, highlighted: store.isPinned))
-            .help(store.isPinned ? "取消置顶" : "置顶浮窗")
-
-            Button {
-                showHomeMenu = false
-                showMoreMenu.toggle()
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(showMoreMenu ? Color.white : GlassPalette.primaryText(scheme))
-            }
-            .buttonStyle(GlassIconButtonStyle(size: 28, highlighted: showMoreMenu))
-            .help("更多选项")
         }
     }
 
+    // MARK: - Glass Menus
+
     private var moreGlassMenu: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if case .ready = store.viewState {
-                if !store.userId.isEmpty {
-                    Text("账号 · \(store.userId)")
+            VStack(alignment: .leading, spacing: 2) {
+                if case .ready = store.viewState, !store.userId.isEmpty {
+                    Text("米家账号 · \(store.userId)")
                         .font(.system(size: 11.5, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(GlassPalette.secondaryText(scheme))
-                        .padding(.horizontal, 10)
-                        .padding(.top, 4)
-                        .padding(.bottom, 6)
-
-                    Rectangle()
-                        .fill(GlassPalette.dividerColor(scheme))
-                        .frame(height: 0.5)
-                        .padding(.horizontal, 6)
-                        .padding(.bottom, 2)
                 }
+                Text("全局呼出 · ⌥⌘M")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(GlassPalette.secondaryText(scheme))
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
 
-                GlassMenuRow(
-                    title: "重新加载设备",
-                    symbol: "arrow.clockwise",
-                    destructive: false
-                ) {
-                    showMoreMenu = false
-                    Task { await store.loadDevicesAndScenes() }
-                }
+            Rectangle()
+                .fill(GlassPalette.dividerColor(scheme))
+                .frame(height: 0.5)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 2)
 
+            GlassMenuRow(
+                title: "在程序坞显示图标",
+                symbol: store.showInDock ? "checkmark.square.fill" : "dock.rectangle",
+                destructive: false
+            ) {
+                store.showInDock.toggle()
+                showMoreMenu = false
+            }
+
+            if case .ready = store.viewState {
                 GlassMenuRow(
-                    title: "退出登录",
+                    title: "退出米家登录",
                     symbol: "rectangle.portrait.and.arrow.right",
                     destructive: true
                 ) {
                     showMoreMenu = false
                     store.logout()
                 }
-
-                Rectangle()
-                    .fill(GlassPalette.dividerColor(scheme))
-                    .frame(height: 0.5)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
             }
 
+            Rectangle()
+                .fill(GlassPalette.dividerColor(scheme))
+                .frame(height: 0.5)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+
             GlassMenuRow(
-                title: "退出 MijiaBar",
+                title: "退出 HomePulse",
                 symbol: "power",
                 destructive: true
             ) {
@@ -271,7 +346,7 @@ struct PopoverRootView: View {
             }
         }
         .padding(6)
-        .frame(width: 176)
+        .frame(width: 192)
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(.ultraThinMaterial)
@@ -345,8 +420,10 @@ struct PopoverRootView: View {
         .shadow(color: Color.black.opacity(scheme == .dark ? 0.36 : 0.14), radius: 18, x: 0, y: 8)
     }
 
+    // MARK: - Mijia Content
+
     @ViewBuilder
-    private var readyContent: some View {
+    private var mijiaReadyContent: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 ForEach(store.availableTabs, id: \.self) { tab in

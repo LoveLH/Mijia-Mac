@@ -23,5 +23,10 @@ __pycache__/
 # Sensitive runtime credentials & logs
 auth.json
 auth.json.corrupt
+local_secrets.json
+*.secrets.json
+traffic_ledger.json
+data/
+python_path.txt
 .env
 *.log

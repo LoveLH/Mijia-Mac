@@ -41,7 +41,15 @@ enum GlassPalette {
 
     static let statusOnline = Color(red: 52 / 255, green: 199 / 255, blue: 89 / 255)   // #34C759
     static let statusOffline = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255) // #8E8E93
+    static let statusWarning = Color(red: 255 / 255, green: 159 / 255, blue: 10 / 255)  // #FF9F0A
     static let statusError = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+
+    /// Traffic-light color scale for quota utilization: <60% green, 60–85% amber, >=85% red.
+    static func usageColor(for percent: Double) -> Color {
+        if percent >= 85 { return statusError }
+        if percent >= 60 { return statusWarning }
+        return statusOnline
+    }
 }
 
 struct VisualEffectBackdrop: NSViewRepresentable {
