@@ -135,7 +135,7 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             guard let self, self.panel.isVisible else { return }
             DispatchQueue.main.async {
-                self.updatePanelFramePreservingTop()
+                self.updatePanelFramePreservingTop(animated: false)
             }
         }
 
@@ -277,7 +277,7 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor
-    private func updatePanelFramePreservingTop() {
+    private func updatePanelFramePreservingTop(animated: Bool = true) {
         hostingView.layoutSubtreeIfNeeded()
         let fitting = hostingView.fittingSize
         let panelWidth: CGFloat = 384
@@ -286,7 +286,7 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         let topY = frame.maxY
         frame.size = NSSize(width: panelWidth, height: panelHeight)
         frame.origin.y = max(8, topY - panelHeight)
-        panel.setFrame(frame, display: true, animate: true)
+        panel.setFrame(frame, display: true, animate: animated)
     }
 
     @MainActor

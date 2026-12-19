@@ -119,8 +119,6 @@ struct PopoverRootView: View {
         }
         .animation(.easeInOut(duration: 0.18), value: store.route)
         .animation(.easeInOut(duration: 0.18), value: store.activeDetailDevice?.did)
-        .animation(.easeOut(duration: 0.15), value: showMoreMenu)
-        .animation(.easeOut(duration: 0.15), value: showHomeMenu)
         .animation(.easeOut(duration: 0.16), value: store.toast?.id)
         .onChange(of: showMoreMenu) { _, _ in
             NotificationCenter.default.post(name: Notification.Name("HomePulsePanelResize"), object: nil)
