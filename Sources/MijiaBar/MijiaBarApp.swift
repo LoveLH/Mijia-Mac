@@ -25,8 +25,13 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         let app = NSApplication.shared
         let delegate = MijiaBarAppDelegate()
         app.delegate = delegate
-        let showInDock = UserDefaults.standard.bool(forKey: "showInDock")
-        app.setActivationPolicy(showInDock ? .regular : .accessory)
+        // 不要在 run loop 前 setActivationPolicy(.accessory)：macOS 27 上会让
+        // 状态栏项高度为 0，Thaw 等菜单栏管理器无法识别/摆放（Thaw 官方指南）。
+        // 无 Dock 图标由 Info.plist 的 LSUIElement=true 负责；
+        // 只有用户开了「在 Dock 显示」才切 .regular。
+        if UserDefaults.standard.bool(forKey: "showInDock") {
+            app.setActivationPolicy(.regular)
+        }
         app.run()
     }
 
@@ -86,10 +91,13 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        // 给 Thaw/Ice 等菜单栏管理器一个稳定标识，否则图标会被归入隐藏区且位置不保存
+        // Thaw 官方指南（macOS 27）：autosaveName + accessibility identifier/label
+        // 必须在首次 isVisible 之前设好，否则管理器认不出这个图标、位置不保存。
+        // autosaveName 已发布，不要改名（改名会让 macOS 留下两个位置条目）。
         statusItem.autosaveName = "HomePulseStatusItem"
-        statusItem.isVisible = true
         guard let button = statusItem.button else { return }
+        button.setAccessibilityIdentifier("HomePulseStatusItem")
+        button.setAccessibilityLabel("HomePulse")
         if let image = NSImage(systemSymbolName: "house.fill", accessibilityDescription: "HomePulse") {
             let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
             let styled = image.withSymbolConfiguration(config) ?? image
@@ -102,6 +110,7 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         button.target = self
         button.action = #selector(onStatusBarClick(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem.isVisible = true
     }
 
     @MainActor
