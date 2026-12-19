@@ -8,13 +8,13 @@ struct DeviceCardView: View {
     let metricText: String?
     let isBusy: Bool
     let onToggle: () -> Void
+    var onVacuumToggle: (() -> Void)? = nil
     let onOpenDetail: () -> Void
     var isFavorite: Bool = false
     var onToggleFavorite: (() -> Void)? = nil
     var isEditing: Bool = false
     var showHomeName: Bool = false
     var onMoveLeft: (() -> Void)? = nil
-    var onVacuumToggle: (() -> Void)? = nil
     var onMoveRight: (() -> Void)? = nil
 
     @State private var isHovered = false
