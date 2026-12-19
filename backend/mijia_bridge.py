@@ -303,22 +303,33 @@ def _extract_light_props(info: dict | None) -> dict[str, dict[str, Any]]:
 _POWER_PROP_NAMES = ("on", "power", "switch", "on-off", "power-switch", "switch-status")
 
 
+def _is_bool_prop(prop: dict) -> bool:
+    kind = str(prop.get("type") or prop.get("format") or "").lower()
+    return kind in ("", "bool", "boolean")
+
+
 def _find_on_method(info: dict | None) -> dict | None:
-    """找可写的开关类 bool 属性（不限灯：空调/插座/风扇/净化器/取暖器等都算）。"""
+    """找开关类可写 bool 属性（与详情页主开关同一口径，覆盖所有品类）。"""
     if not info:
         return None
     props = [
         prop
         for prop in info.get("properties", [])
-        if "w" in prop.get("rw", "") and prop.get("method")
+        if "w" in prop.get("rw", "") and prop.get("method") and _is_bool_prop(prop)
     ]
+    # 1) 名字命中
     for name in _POWER_PROP_NAMES:
         for prop in props:
-            if prop.get("name") != name:
-                continue
-            fmt = str(prop.get("format") or "").lower()
-            if fmt and fmt != "bool":
-                continue
+            if prop.get("name") == name:
+                return prop.get("method")
+    # 2) 描述含开关/电源
+    for prop in props:
+        desc = str(prop.get("description") or "")
+        if "开关" in desc or "电源" in desc:
+            return prop.get("method")
+    # 3) 主服务（siid=2）的第一个可写 bool
+    for prop in props:
+        if prop.get("method", {}).get("siid") == 2:
             return prop.get("method")
     return None
 
