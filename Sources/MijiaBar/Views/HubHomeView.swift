@@ -3,6 +3,7 @@ import SwiftUI
 struct HubHomeView: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var store: MijiaStore
+    @State private var isEditingFavorites = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -22,6 +23,27 @@ struct HubHomeView: View {
                         Text("常用设备")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(GlassPalette.secondaryText(scheme))
+                        Spacer()
+                        Button {
+                            isEditingFavorites.toggle()
+                        } label: {
+                            Image(systemName: isEditingFavorites ? "checkmark" : "pencil")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(
+                                    isEditingFavorites
+                                        ? Color.white
+                                        : GlassPalette.secondaryText(scheme)
+                                )
+                                .padding(5)
+                                .background(
+                                    isEditingFavorites
+                                        ? GlassPalette.accent(scheme)
+                                        : GlassPalette.clearGlassFill(scheme)
+                                )
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(isEditingFavorites ? "完成排序" : "编辑常用设备顺序")
                     }
 
                     ScrollView(.vertical, showsIndicators: false) {
@@ -44,7 +66,20 @@ struct HubHomeView: View {
                                         store.openDeviceDetail(for: device)
                                     },
                                     isFavorite: true,
-                                    onToggleFavorite: { store.toggleFavorite(device) }
+                                    onToggleFavorite: { store.toggleFavorite(device) },
+                                    isEditing: isEditingFavorites,
+                                    onMoveLeft: {
+                                        store.moveDeviceBy(
+                                            did: device.did, offset: -1,
+                                            in: store.favoriteDevices
+                                        )
+                                    },
+                                    onMoveRight: {
+                                        store.moveDeviceBy(
+                                            did: device.did, offset: 1,
+                                            in: store.favoriteDevices
+                                        )
+                                    }
                                 )
                             }
                         }

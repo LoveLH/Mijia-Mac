@@ -12,6 +12,8 @@ struct DeviceCardView: View {
     var isFavorite: Bool = false
     var onToggleFavorite: (() -> Void)? = nil
     var isEditing: Bool = false
+    var onMoveLeft: (() -> Void)? = nil
+    var onMoveRight: (() -> Void)? = nil
 
     @State private var isHovered = false
     @State private var isPressed = false
@@ -150,6 +152,34 @@ struct DeviceCardView: View {
                         GlassPalette.accent(scheme),
                         style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
                     )
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if isEditing {
+                HStack(spacing: 18) {
+                    Button {
+                        onMoveLeft?()
+                    } label: {
+                        Image(systemName: "chevron.left.circle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(GlassPalette.accent(scheme))
+                    }
+                    .buttonStyle(.plain)
+                    .help("前移")
+                    Button {
+                        onMoveRight?()
+                    } label: {
+                        Image(systemName: "chevron.right.circle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(GlassPalette.accent(scheme))
+                    }
+                    .buttonStyle(.plain)
+                    .help("后移")
+                }
+                .padding(.vertical, 4)
+                .padding(.horizontal, 12)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.bottom, 6)
             }
         }
         .onTapGesture {

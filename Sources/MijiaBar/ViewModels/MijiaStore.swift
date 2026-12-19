@@ -100,6 +100,15 @@ final class MijiaStore: ObservableObject {
         deviceOrder = ids + rest
     }
 
+    /// 编辑态左右箭头:与相邻设备交换位置。
+    func moveDeviceBy(did: String, offset: Int, in visible: [MijiaDevice]) {
+        let ids = visible.map(\.did)
+        guard let from = ids.firstIndex(of: did) else { return }
+        let to = from + offset
+        guard ids.indices.contains(to) else { return }
+        moveDevice(draggedDid: did, onto: ids[to], in: visible)
+    }
+
     @Published var toast: ToastMessage?
     @Published var wifiSnapshot: WifiSnapshot?
     @Published var isWifiSpeedtesting = false
