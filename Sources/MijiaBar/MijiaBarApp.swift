@@ -90,7 +90,23 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         statusItem.autosaveName = "HomePulseStatusItem"
         statusItem.isVisible = true
         guard let button = statusItem.button else { return }
-        if let image = NSImage(systemSymbolName: "house.fill", accessibilityDescription: "HomePulse") {
+        // 用 App 图标本身作状态栏图标，与 Thaw/Ice 列表里看到的一致、也更醒目
+        if let icon = NSApp.applicationIconImage {
+            let sized = NSImage(size: NSSize(width: 18, height: 18))
+            sized.lockFocus()
+            icon.draw(
+                in: NSRect(x: 0, y: 0, width: 18, height: 18),
+                from: .zero,
+                operation: .sourceOver,
+                fraction: 1
+            )
+            sized.unlockFocus()
+            sized.isTemplate = false
+            button.image = sized
+        } else if let image = NSImage(
+            systemSymbolName: "house.fill",
+            accessibilityDescription: "HomePulse"
+        ) {
             let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
             let styled = image.withSymbolConfiguration(config) ?? image
             styled.isTemplate = true
