@@ -300,11 +300,25 @@ def _extract_light_props(info: dict | None) -> dict[str, dict[str, Any]]:
     return found
 
 
+_POWER_PROP_NAMES = ("on", "power", "switch", "on-off", "power-switch", "switch-status")
+
+
 def _find_on_method(info: dict | None) -> dict | None:
+    """找可写的开关类 bool 属性（不限灯：空调/插座/风扇/净化器/取暖器等都算）。"""
     if not info:
         return None
-    for prop in info.get("properties", []):
-        if prop.get("name") == "on" and "w" in prop.get("rw", ""):
+    props = [
+        prop
+        for prop in info.get("properties", [])
+        if "w" in prop.get("rw", "") and prop.get("method")
+    ]
+    for name in _POWER_PROP_NAMES:
+        for prop in props:
+            if prop.get("name") != name:
+                continue
+            fmt = str(prop.get("format") or "").lower()
+            if fmt and fmt != "bool":
+                continue
             return prop.get("method")
     return None
 
