@@ -43,6 +43,33 @@ final class MijiaStore: ObservableObject {
             onDockVisibilityChanged?(showInDock)
         }
     }
+    @Published var favoriteIds: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: "favoriteDeviceIds") ?? []
+    ) {
+        didSet {
+            UserDefaults.standard.set(Array(favoriteIds), forKey: "favoriteDeviceIds")
+        }
+    }
+
+    var favoriteDevices: [MijiaDevice] {
+        devices.filter { favoriteIds.contains($0.did) }
+    }
+
+    func isFavorite(_ device: MijiaDevice) -> Bool {
+        favoriteIds.contains(device.did)
+    }
+
+    func toggleFavorite(_ device: MijiaDevice) {
+        if favoriteIds.contains(device.did) {
+            favoriteIds.remove(device.did)
+        } else {
+            favoriteIds.insert(device.did)
+        }
+        NotificationCenter.default.post(
+            name: Notification.Name("HomePulsePanelResize"), object: nil
+        )
+    }
+
     @Published var toast: ToastMessage?
     @Published var wifiSnapshot: WifiSnapshot?
     @Published var isWifiSpeedtesting = false

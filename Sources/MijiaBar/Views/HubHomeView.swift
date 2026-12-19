@@ -12,6 +12,47 @@ struct HubHomeView: View {
                 totalCount: store.devices.count,
                 onOpen: { store.openRoute(.mijia) }
             )
+
+            if !store.favoriteDevices.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.yellow)
+                        Text("常用设备")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(GlassPalette.secondaryText(scheme))
+                    }
+
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVGrid(
+                            columns: [
+                                GridItem(.flexible(), spacing: 8),
+                                GridItem(.flexible(), spacing: 8)
+                            ],
+                            spacing: 8
+                        ) {
+                            ForEach(store.favoriteDevices) { device in
+                                DeviceCardView(
+                                    device: device,
+                                    isOn: store.powerStates[device.did],
+                                    metricText: store.metrics[device.did],
+                                    isBusy: store.busyDeviceIds.contains(device.did),
+                                    onToggle: { store.togglePower(for: device) },
+                                    onOpenDetail: {
+                                        store.openRoute(.mijia)
+                                        store.openDeviceDetail(for: device)
+                                    },
+                                    isFavorite: true,
+                                    onToggleFavorite: { store.toggleFavorite(device) }
+                                )
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .frame(maxHeight: 300)
+                }
+            }
         }
     }
 }

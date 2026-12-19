@@ -8,6 +8,8 @@ struct DeviceCardView: View {
     let isBusy: Bool
     let onToggle: () -> Void
     let onOpenDetail: () -> Void
+    var isFavorite: Bool = false
+    var onToggleFavorite: (() -> Void)? = nil
 
     @State private var isHovered = false
     @State private var isPressed = false
@@ -108,6 +110,21 @@ struct DeviceCardView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+
+            // Favorite star
+            if let onToggleFavorite {
+                Button(action: onToggleFavorite) {
+                    Image(systemName: isFavorite ? "star.fill" : "star")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(
+                            isFavorite
+                                ? Color.yellow
+                                : GlassPalette.secondaryText(scheme).opacity(0.72)
+                        )
+                }
+                .buttonStyle(.plain)
+                .help(isFavorite ? "取消常用" : "设为常用")
+            }
 
             // Right: quick power button
             if device.canPower {

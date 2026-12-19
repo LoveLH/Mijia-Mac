@@ -498,7 +498,9 @@ struct PopoverRootView: View {
                             metricText: store.metrics[device.did],
                             isBusy: store.busyDeviceIds.contains(device.did),
                             onToggle: { store.togglePower(for: device) },
-                            onOpenDetail: { store.openDeviceDetail(for: device) }
+                            onOpenDetail: { store.openDeviceDetail(for: device) },
+                            isFavorite: store.isFavorite(device),
+                            onToggleFavorite: { store.toggleFavorite(device) }
                         )
                     }
                 }
@@ -512,7 +514,9 @@ struct PopoverRootView: View {
                                 metricText: store.metrics[device.did],
                                 isBusy: store.busyDeviceIds.contains(device.did),
                                 onToggle: { store.togglePower(for: device) },
-                                onOpenDetail: { store.openDeviceDetail(for: device) }
+                                onOpenDetail: { store.openDeviceDetail(for: device) },
+                                isFavorite: store.isFavorite(device),
+                                onToggleFavorite: { store.toggleFavorite(device) }
                             )
                         }
                     }
