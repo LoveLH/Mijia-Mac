@@ -353,6 +353,7 @@ class BridgeService:
         self._spec_cache: dict[str, dict | None] = {}
         self._device_cache: dict[str, mijiaDevice] = {}
         self._panel_parents: set[str] = set()
+        self._vacuum_sweeping: dict[str, bool] = {}
         self._home_ids: dict[str, str] | None = None
 
     @staticmethod
@@ -1047,32 +1048,46 @@ class BridgeService:
                     return method
             return None
 
-        # 读状态判断是否正在清扫
-        sweeping = False
+        # 读状态判断是否正在清扫：扫全部带 value-list 的状态属性，中英文标签都认
+        sweeping: bool | None = None
+        hardware = _device_address(did)[0]
         for prop in info.get("properties", []) or []:
-            if prop.get("name") in ("status", "state", "sweeping-state"):
-                method = prop.get("method") or {}
-                if "siid" not in method:
-                    continue
-                try:
-                    rets = self._api.get_devices_prop(
-                        [{"did": _device_address(did)[0], **method}]
-                    )
-                    value = (rets[0] or {}).get("value") if rets else None
-                    labels = {
-                        opt.get("value"): str(
-                            opt.get("desc_zh_cn") or opt.get("description") or ""
-                        )
-                        for opt in prop.get("value-list") or []
-                        if isinstance(opt, dict)
-                    }
-                    label = labels.get(value, "")
+            vlist = prop.get("value-list") or []
+            if not vlist:
+                continue
+            labels = {
+                opt.get("value"): str(
+                    opt.get("desc_zh_cn") or opt.get("description") or ""
+                )
+                for opt in vlist
+                if isinstance(opt, dict)
+            }
+            joined = " ".join(labels.values()).lower()
+            if not any(
+                k in joined
+                for k in ("清扫", "扫地", "sweep", "clean", "回充", "charging", "dock")
+            ):
+                continue
+            method = prop.get("method") or {}
+            if "siid" not in method:
+                continue
+            try:
+                rets = self._api.get_devices_prop([{"did": hardware, **method}])
+                value = (rets[0] or {}).get("value") if rets else None
+                label = labels.get(value, "").lower()
+                if label:
                     sweeping = any(
-                        k in label for k in ("清扫", "扫地", "拖地", "工作中")
-                    ) and "暂停" not in label
-                except Exception:
-                    pass
-                break
+                        k in label
+                        for k in ("清扫", "扫地", "拖地", "sweep", "cleaning", "working")
+                    ) and not any(
+                        k in label for k in ("暂停", "pause", "回充", "充电", "charg", "dock", "待机", "idle", "sleep")
+                    )
+                    break
+            except Exception:
+                continue
+        if sweeping is None:
+            # 状态读不到时用本地记忆（上次点按的结果）兜底
+            sweeping = self._vacuum_sweeping.get(did, False)
 
         if sweeping:
             method = find("return", "charge", "dock", "pause", "stop")
@@ -1083,6 +1098,7 @@ class BridgeService:
         if not method:
             raise RuntimeError("该扫地机器人无可用的清扫/回充动作")
         self.run_action(did, method["siid"], method["aiid"])
+        self._vacuum_sweeping[did] = not sweeping
         return {"ok": True, "did": did, "message": verb}
 
     def speaker_command(self, did: str, text: str) -> dict[str, Any]:
