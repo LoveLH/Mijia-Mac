@@ -83,7 +83,6 @@ struct HubHomeView: View {
                                     onToggle: { store.togglePower(for: device) },
                                 onVacuumToggle: { store.vacuumToggle(for: device) },
                                     onOpenDetail: {
-                                        store.openRoute(.mijia)
                                         store.openDeviceDetail(for: device)
                                     },
                                     isFavorite: true,
