@@ -46,6 +46,7 @@ enum DeviceCategory: String {
     case camera
     case curtain
     case heater
+    case vacuum
     case other
 
     var sfSymbol: String {
@@ -61,6 +62,7 @@ enum DeviceCategory: String {
         case .camera: return "video.fill"
         case .curtain: return "curtains.closed"
         case .heater: return "flame.fill"
+        case .vacuum: return "fanblades.fill"
         case .other: return "cube.fill"
         }
     }
@@ -117,11 +119,21 @@ struct DeviceProperty: Identifiable, Equatable {
     var id: String { "\(siid)-\(piid)-\(name)" }
 }
 
+struct DeviceAction: Identifiable, Equatable {
+    let name: String
+    let label: String
+    let siid: Int
+    let aiid: Int
+
+    var id: String { "\(siid)-\(aiid)-\(name)" }
+}
+
 struct DeviceDetailData: Equatable {
     let did: String
     let name: String
     let model: String
     var properties: [DeviceProperty]
+    var actions: [DeviceAction] = []
 }
 
 enum AppViewState: Equatable {

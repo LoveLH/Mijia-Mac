@@ -168,6 +168,29 @@ struct DeviceDetailSheet: View {
                             }
                             .frostedGlassCard(cornerRadius: 16)
                         }
+
+                        // 5. Actions（开始清扫/暂停/回充等）
+                        if let actions = store.activeDetailData?.actions, !actions.isEmpty {
+                            LazyVGrid(
+                                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                                spacing: 8
+                            ) {
+                                ForEach(actions) { action in
+                                    Button {
+                                        store.runDeviceAction(did: device.did, action: action)
+                                    } label: {
+                                        Text(action.label)
+                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .foregroundStyle(GlassPalette.primaryText(scheme))
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 9)
+                                            .background(GlassPalette.clearGlassFill(scheme))
+                                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
                     }
                     .padding(.vertical, 2)
                 }

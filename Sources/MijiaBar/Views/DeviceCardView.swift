@@ -14,6 +14,7 @@ struct DeviceCardView: View {
     var isEditing: Bool = false
     var showHomeName: Bool = false
     var onMoveLeft: (() -> Void)? = nil
+    var onVacuumToggle: (() -> Void)? = nil
     var onMoveRight: (() -> Void)? = nil
 
     @State private var isHovered = false
@@ -35,6 +36,8 @@ struct DeviceCardView: View {
         case .sensor: return Color(red: 1.0, green: 0.23, blue: 0.19)
         case .camera: return Color(red: 0.35, green: 0.35, blue: 0.38)
         case .curtain: return Color(red: 0.64, green: 0.40, blue: 0.22)
+        case .vacuum:
+            return Color(red: 0.35, green: 0.55, blue: 0.95)
         case .heater: return Color(red: 1.0, green: 0.42, blue: 0.21)
         case .other: return Color(red: 0.0, green: 0.48, blue: 1.0)
         }
@@ -210,8 +213,12 @@ struct DeviceCardView: View {
             }
         }
         .onTapGesture {
-            guard !isEditing, device.online, !isBusy, device.canPower else { return }
-            onToggle()
+            guard !isEditing, device.online, !isBusy else { return }
+            if device.category == .vacuum {
+                onVacuumToggle?()
+            } else if device.canPower {
+                onToggle()
+            }
         }
         .onLongPressGesture(minimumDuration: 0.45) {
             if device.hasDetail && device.online {

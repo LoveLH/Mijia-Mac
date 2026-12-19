@@ -347,6 +347,38 @@ final class MijiaStore: ObservableObject {
         }
     }
 
+    func vacuumToggle(for device: MijiaDevice) {
+        guard device.online, !busyDeviceIds.contains(device.did) else { return }
+        busyDeviceIds.insert(device.did)
+        Task {
+            defer { busyDeviceIds.remove(device.did) }
+            do {
+                let res = try await bridge.call(
+                    method: "vacuum_toggle",
+                    params: ["did": device.did]
+                )
+                showToast(res["message"] as? String ?? "已执行")
+            } catch {
+                showToast("\(device.displayName) 控制失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    func runDeviceAction(did: String, action: DeviceAction) {
+        Task {
+            do {
+                _ = try await bridge.call(
+                    method: "run_action",
+                    params: ["did": did, "siid": action.siid, "aiid": action.aiid]
+                )
+                showToast("已执行：\(action.label)")
+                refreshActiveDetail()
+            } catch {
+                showToast("执行失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
     func openDeviceDetail(for device: MijiaDevice) {
         guard device.hasDetail, device.online else { return }
         activeDetailDevice = device
@@ -648,11 +680,24 @@ final class MijiaStore: ObservableObject {
                 valueList: valueList
             )
         }
+        let rawActions = res["actions"] as? [[String: Any]] ?? []
+        let actions: [DeviceAction] = rawActions.compactMap { a in
+            guard let name = a["name"] as? String,
+                  let siid = a["siid"] as? Int,
+                  let aiid = a["aiid"] as? Int else { return nil }
+            return DeviceAction(
+                name: name,
+                label: a["label"] as? String ?? name,
+                siid: siid,
+                aiid: aiid
+            )
+        }
         return DeviceDetailData(
             did: res["did"] as? String ?? "",
             name: res["name"] as? String ?? "",
             model: res["model"] as? String ?? "",
-            properties: props
+            properties: props,
+            actions: actions
         )
     }
 }

@@ -61,6 +61,7 @@ struct HubHomeView: View {
                                     metricText: store.metrics[device.did],
                                     isBusy: store.busyDeviceIds.contains(device.did),
                                     onToggle: { store.togglePower(for: device) },
+                                onVacuumToggle: { store.vacuumToggle(for: device) },
                                     onOpenDetail: {
                                         store.openRoute(.mijia)
                                         store.openDeviceDetail(for: device)

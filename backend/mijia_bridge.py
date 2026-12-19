@@ -248,6 +248,8 @@ def _infer_category(model: str, spec_type: str) -> str:
         return "curtain"
     if kinds & {"blanket", "electric-blanket", "heater", "water-heater"}:
         return "heater"
+    if kinds & {"vacuum", "robot-vacuum", "sweeping-robot", "sweeper"} or "vacuum" in model.lower():
+        return "vacuum"
     if _is_status_candidate(model, spec_type):
         return "sensor"
     return "other"
@@ -1010,6 +1012,79 @@ class BridgeService:
         }
         return dev
 
+    def run_action(self, did: str, siid: int, aiid: int) -> dict[str, Any]:
+        info = self._specs_for([did]).get(did) or {}
+        name = next(
+            (
+                str(a.get("name"))
+                for a in info.get("actions", []) or []
+                if (a.get("method") or {}).get("siid") == int(siid)
+                and (a.get("method") or {}).get("aiid") == int(aiid)
+            ),
+            None,
+        )
+        if not name:
+            raise RuntimeError("未找到该动作")
+        dev = self._get_device(did)
+        dev.run_action(name)
+        return {"ok": True, "did": did}
+
+    def vacuum_toggle(self, did: str) -> dict[str, Any]:
+        """扫地机器人卡片点按：清扫中→暂停，否则→开始清扫。"""
+        if did not in self._device_index:
+            self._refresh_device_index()
+        info = self._specs_for([did]).get(did)
+        if not info:
+            raise RuntimeError("未能获取设备规格信息")
+        actions = {
+            str(a.get("name") or ""): a.get("method") or {}
+            for a in info.get("actions", []) or []
+        }
+
+        def find(*keys: str) -> dict | None:
+            for name, method in actions.items():
+                if any(k in name for k in keys) and "siid" in method:
+                    return method
+            return None
+
+        # 读状态判断是否正在清扫
+        sweeping = False
+        for prop in info.get("properties", []) or []:
+            if prop.get("name") in ("status", "state", "sweeping-state"):
+                method = prop.get("method") or {}
+                if "siid" not in method:
+                    continue
+                try:
+                    rets = self._api.get_devices_prop(
+                        [{"did": _device_address(did)[0], **method}]
+                    )
+                    value = (rets[0] or {}).get("value") if rets else None
+                    labels = {
+                        opt.get("value"): str(
+                            opt.get("desc_zh_cn") or opt.get("description") or ""
+                        )
+                        for opt in prop.get("value-list") or []
+                        if isinstance(opt, dict)
+                    }
+                    label = labels.get(value, "")
+                    sweeping = any(
+                        k in label for k in ("清扫", "扫地", "拖地", "工作中")
+                    ) and "暂停" not in label
+                except Exception:
+                    pass
+                break
+
+        if sweeping:
+            method = find("pause", "stop")
+            verb = "已暂停清扫"
+        else:
+            method = find("start-sweep", "start", "sweep")
+            verb = "已开始清扫"
+        if not method:
+            raise RuntimeError("该扫地机器人无可用的清扫/暂停动作")
+        self.run_action(did, method["siid"], method["aiid"])
+        return {"ok": True, "did": did, "message": verb}
+
     def speaker_command(self, did: str, text: str) -> dict[str, Any]:
         cleaned = (text or "").strip()
         if not cleaned:
@@ -1069,6 +1144,10 @@ def main() -> int:
                 res = service.list_scenes(params.get("home_name"))
             elif method == "run_scene":
                 res = service.run_scene(params["scene_id"], params["home_id"])
+            elif method == "run_action":
+                res = service.run_action(params["did"], params["siid"], params["aiid"])
+            elif method == "vacuum_toggle":
+                res = service.vacuum_toggle(params["did"])
             elif method == "speaker_command":
                 res = service.speaker_command(params["did"], params["text"])
             else:
