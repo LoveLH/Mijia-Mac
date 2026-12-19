@@ -1030,7 +1030,7 @@ class BridgeService:
         return {"ok": True, "did": did}
 
     def vacuum_toggle(self, did: str) -> dict[str, Any]:
-        """扫地机器人卡片点按：清扫中→暂停，否则→开始清扫。"""
+        """扫地机器人卡片点按：清扫中→回充，否则→开始清扫。"""
         if did not in self._device_index:
             self._refresh_device_index()
         info = self._specs_for([did]).get(did)
@@ -1075,13 +1075,13 @@ class BridgeService:
                 break
 
         if sweeping:
-            method = find("pause", "stop")
-            verb = "已暂停清扫"
+            method = find("return", "charge", "dock", "pause", "stop")
+            verb = "已开始回充"
         else:
             method = find("start-sweep", "start", "sweep")
             verb = "已开始清扫"
         if not method:
-            raise RuntimeError("该扫地机器人无可用的清扫/暂停动作")
+            raise RuntimeError("该扫地机器人无可用的清扫/回充动作")
         self.run_action(did, method["siid"], method["aiid"])
         return {"ok": True, "did": did, "message": verb}
 
