@@ -131,6 +131,7 @@ struct DeviceCardView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .allowsHitTesting(!isEditing)
                     .help(isFavorite ? "取消常用" : "设为常用")
                 }
             }
@@ -232,13 +233,13 @@ struct DeviceCardView: View {
                 onToggle()
             }
         }
-        .onLongPressGesture(minimumDuration: 0.45) {
-            if device.hasDetail && device.online {
+        .onLongPressGesture(minimumDuration: isEditing ? 10000 : 0.45) {
+            if !isEditing, device.hasDetail && device.online {
                 onOpenDetail()
             }
         }
         .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
+            DragGesture(minimumDistance: isEditing ? 10000 : 0)
                 .onChanged { _ in if !isEditing { isPressed = true } }
                 .onEnded { _ in isPressed = false }
         )

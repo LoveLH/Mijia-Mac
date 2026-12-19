@@ -4,6 +4,7 @@ struct HubHomeView: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var store: MijiaStore
     @State private var isEditingFavorites = false
+    @State private var dropTargetDid: String? = nil
 
     var body: some View {
         VStack(spacing: 10) {
@@ -103,7 +104,26 @@ struct HubHomeView: View {
                                         )
                                     }
                                 )
-                                .dropDestination(for: String.self) { items, _ in
+                                .overlay {
+                                    if dropTargetDid == device.did {
+                                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                            .strokeBorder(GlassPalette.accent(scheme), lineWidth: 2.5)
+                                    }
+                                }
+                                .dropDestination(
+                                    for: String.self,
+                                    isTargeted: Binding(
+                                        get: { dropTargetDid == device.did },
+                                        set: { targeted in
+                                            if targeted {
+                                                dropTargetDid = device.did
+                                            } else if dropTargetDid == device.did {
+                                                dropTargetDid = nil
+                                            }
+                                        }
+                                    )
+                                ) { items, _ in
+                                    dropTargetDid = nil
                                     guard let dragged = items.first else { return false }
                                     withAnimation(.easeInOut(duration: 0.18)) {
                                         store.moveDevice(

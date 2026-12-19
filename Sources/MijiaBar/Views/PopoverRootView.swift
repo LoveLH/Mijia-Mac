@@ -7,6 +7,7 @@ struct PopoverRootView: View {
 
     @State private var showMoreMenu = false
     @State private var isEditingOrder = false
+    @State private var dropTargetDid: String? = nil
     @State private var showHomeMenu = false
 
     private let gridColumns = [
@@ -522,7 +523,26 @@ struct PopoverRootView: View {
                             onMoveLeft: { store.moveDeviceBy(did: device.did, offset: -1, in: store.filteredDevices) },
                             onMoveRight: { store.moveDeviceBy(did: device.did, offset: 1, in: store.filteredDevices) }
                         )
-                        .dropDestination(for: String.self) { items, _ in
+                        .overlay {
+                            if dropTargetDid == device.did {
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .strokeBorder(GlassPalette.accent(scheme), lineWidth: 2.5)
+                            }
+                        }
+                        .dropDestination(
+                            for: String.self,
+                            isTargeted: Binding(
+                                get: { dropTargetDid == device.did },
+                                set: { targeted in
+                                    if targeted {
+                                        dropTargetDid = device.did
+                                    } else if dropTargetDid == device.did {
+                                        dropTargetDid = nil
+                                    }
+                                }
+                            )
+                        ) { items, _ in
+                            dropTargetDid = nil
                             guard let dragged = items.first else { return false }
                             withAnimation(.easeInOut(duration: 0.18)) {
                                 store.moveDevice(draggedDid: dragged, onto: device.did, in: store.filteredDevices)
@@ -550,7 +570,26 @@ struct PopoverRootView: View {
                                 onMoveLeft: { store.moveDeviceBy(did: device.did, offset: -1, in: store.filteredDevices) },
                                 onMoveRight: { store.moveDeviceBy(did: device.did, offset: 1, in: store.filteredDevices) }
                             )
-                            .dropDestination(for: String.self) { items, _ in
+                            .overlay {
+                                if dropTargetDid == device.did {
+                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        .strokeBorder(GlassPalette.accent(scheme), lineWidth: 2.5)
+                                }
+                            }
+                            .dropDestination(
+                                for: String.self,
+                                isTargeted: Binding(
+                                    get: { dropTargetDid == device.did },
+                                    set: { targeted in
+                                        if targeted {
+                                            dropTargetDid = device.did
+                                        } else if dropTargetDid == device.did {
+                                            dropTargetDid = nil
+                                        }
+                                    }
+                                )
+                            ) { items, _ in
+                                dropTargetDid = nil
                                 guard let dragged = items.first else { return false }
                                 withAnimation(.easeInOut(duration: 0.18)) {
                                     store.moveDevice(draggedDid: dragged, onto: device.did, in: store.filteredDevices)
