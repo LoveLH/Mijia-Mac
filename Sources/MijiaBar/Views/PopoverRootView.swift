@@ -472,14 +472,18 @@ struct PopoverRootView: View {
                 SceneGridView(
                     scenes: store.filteredScenes,
                     busySceneIds: store.busySceneIds,
-                    onRun: { store.runScene($0) }
+                    onRun: { store.runScene($0) },
+                    favoriteIds: store.favoriteSceneIds,
+                    onToggleFavorite: { store.toggleFavoriteScene($0) }
                 )
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
                     SceneGridView(
                         scenes: store.filteredScenes,
                         busySceneIds: store.busySceneIds,
-                        onRun: { store.runScene($0) }
+                        onRun: { store.runScene($0) },
+                        favoriteIds: store.favoriteSceneIds,
+                        onToggleFavorite: { store.toggleFavoriteScene($0) }
                     )
                     .padding(.vertical, 2)
                 }

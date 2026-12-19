@@ -14,6 +14,26 @@ struct HubHomeView: View {
                 onOpen: { store.openRoute(.mijia) }
             )
 
+            if !store.favoriteScenes.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(GlassPalette.accent(scheme))
+                        Text("常用场景")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(GlassPalette.secondaryText(scheme))
+                    }
+                    SceneGridView(
+                        scenes: store.favoriteScenes,
+                        busySceneIds: store.busySceneIds,
+                        onRun: { store.runScene($0) },
+                        favoriteIds: store.favoriteSceneIds,
+                        onToggleFavorite: { store.toggleFavoriteScene($0) }
+                    )
+                }
+            }
+
             if !store.favoriteDevices.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 5) {

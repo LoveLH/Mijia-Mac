@@ -5,6 +5,8 @@ struct SceneGridView: View {
     let scenes: [MijiaScene]
     let busySceneIds: Set<String>
     let onRun: (MijiaScene) -> Void
+    var favoriteIds: Set<String> = []
+    var onToggleFavorite: ((MijiaScene) -> Void)? = nil
 
     private let columns = [
         GridItem(.flexible(), spacing: 8),
@@ -33,7 +35,11 @@ struct SceneGridView: View {
                     SceneCardButton(
                         scene: scene,
                         isBusy: busySceneIds.contains(scene.id),
-                        onTap: { onRun(scene) }
+                        isFavorite: favoriteIds.contains(scene.id),
+                        onTap: { onRun(scene) },
+                        onToggleFavorite: onToggleFavorite.map { toggle in
+                            { toggle(scene) }
+                        }
                     )
                 }
             }
@@ -45,7 +51,9 @@ private struct SceneCardButton: View {
     @Environment(\.colorScheme) private var scheme
     let scene: MijiaScene
     let isBusy: Bool
+    var isFavorite: Bool = false
     let onTap: () -> Void
+    var onToggleFavorite: (() -> Void)? = nil
     @State private var isHovered = false
 
     var body: some View {
@@ -75,6 +83,19 @@ private struct SceneCardButton: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if let onToggleFavorite {
+                    Button(action: onToggleFavorite) {
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(
+                                isFavorite
+                                    ? Color.yellow
+                                    : GlassPalette.secondaryText(scheme)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help(isFavorite ? "取消收藏" : "收藏到首页")
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)

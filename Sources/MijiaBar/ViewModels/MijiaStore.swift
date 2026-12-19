@@ -50,6 +50,30 @@ final class MijiaStore: ObservableObject {
         }
     }
 
+    @Published var favoriteSceneIds: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: "favoriteSceneIds") ?? []
+    ) {
+        didSet {
+            UserDefaults.standard.set(Array(favoriteSceneIds), forKey: "favoriteSceneIds")
+        }
+    }
+
+    var favoriteScenes: [MijiaScene] {
+        scenes.filter { favoriteSceneIds.contains($0.id) }
+    }
+
+    func isFavoriteScene(_ scene: MijiaScene) -> Bool {
+        favoriteSceneIds.contains(scene.id)
+    }
+
+    func toggleFavoriteScene(_ scene: MijiaScene) {
+        if favoriteSceneIds.contains(scene.id) {
+            favoriteSceneIds.remove(scene.id)
+        } else {
+            favoriteSceneIds.insert(scene.id)
+        }
+    }
+
     var favoriteDevices: [MijiaDevice] {
         ordered(devices.filter { favoriteIds.contains($0.did) })
     }
