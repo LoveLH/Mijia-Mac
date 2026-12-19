@@ -404,7 +404,31 @@ class BridgeService:
 
     def list_devices(self) -> dict[str, Any]:
         homes = self._api.get_homes_list()
-        devices = self._api.get_devices_list() + self._api.get_shared_devices_list()
+        raw_devices = self._api.get_devices_list() + self._api.get_shared_devices_list()
+        # 去重：同一 did 在家庭列表与共享列表各出现一次时保留先到者（家庭版名字为用户改名）
+        seen_dids: set[str] = set()
+        devices = []
+        for d in raw_devices:
+            did = str(d["did"])
+            if did in seen_dids:
+                continue
+            seen_dids.add(did)
+            devices.append(d)
+        name_by_did = {str(d["did"]): str(d.get("name") or "") for d in devices}
+
+        def _has_cjk(text: str) -> bool:
+            return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+
+        def _display_name(d: dict) -> str:
+            name = str(d.get("name") or d["did"])
+            if _has_cjk(name):
+                return name
+            # 英文名多为拆分子设备（开关通道等），手机上显示的是父设备中文名
+            parent, ch = _device_address(str(d["did"]))
+            parent_name = name_by_did.get(parent, "")
+            if parent != str(d["did"]) and _has_cjk(parent_name):
+                return f"{parent_name}·开关{ch}" if ch is not None else parent_name
+            return name
 
         location: dict[str, tuple[str, str]] = {}
         home_names: list[str] = []
@@ -487,7 +511,7 @@ class BridgeService:
             items.append(
                 {
                     "did": did,
-                    "name": d.get("name", did),
+                    "name": _display_name(d),
                     "model": model,
                     "home_name": home_name,
                     "room_name": room_name,

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// iOS 控制中心风设备块：开=彩色填充，关=灰色玻璃；点块开关，长按进详情。
 struct DeviceCardView: View {
     @Environment(\.colorScheme) private var scheme
     let device: MijiaDevice
@@ -16,6 +17,23 @@ struct DeviceCardView: View {
 
     private var activeVisual: Bool {
         device.online && (isOn == true)
+    }
+
+    private var tileColor: Color {
+        switch device.category {
+        case .light: return Color(red: 1.0, green: 0.62, blue: 0.04)
+        case .ac: return Color(red: 0.04, green: 0.52, blue: 1.0)
+        case .plug: return Color(red: 0.20, green: 0.78, blue: 0.35)
+        case .switch: return Color(red: 0.35, green: 0.34, blue: 0.84)
+        case .fan: return Color(red: 0.35, green: 0.78, blue: 0.98)
+        case .purifier: return Color(red: 0.19, green: 0.82, blue: 0.78)
+        case .speaker: return Color(red: 0.69, green: 0.32, blue: 0.87)
+        case .sensor: return Color(red: 1.0, green: 0.23, blue: 0.19)
+        case .camera: return Color(red: 0.35, green: 0.35, blue: 0.38)
+        case .curtain: return Color(red: 0.64, green: 0.40, blue: 0.22)
+        case .heater: return Color(red: 1.0, green: 0.42, blue: 0.21)
+        case .other: return Color(red: 0.0, green: 0.48, blue: 1.0)
+        }
     }
 
     private var subtitleText: String {
@@ -35,129 +53,106 @@ struct DeviceCardView: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            // Left: tap card body to open detail or toggle
-            Button {
-                if device.hasDetail && device.online {
-                    onOpenDetail()
-                } else if device.canPower && device.online {
-                    onToggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(
-                                activeVisual
-                                    ? GlassPalette.accent(scheme)
-                                    : GlassPalette.clearGlassFill(scheme, hovered: isHovered)
-                            )
-                            .frame(width: 40, height: 40)
-                            .overlay {
-                                Circle().strokeBorder(
-                                    Color.white.opacity(activeVisual ? 0.38 : (scheme == .dark ? 0.14 : 0.72)),
-                                    lineWidth: 0.9
-                                )
-                            }
-
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                ZStack {
+                    Circle()
+                        .fill(activeVisual ? Color.white.opacity(0.28) : tileColor.opacity(0.16))
+                        .frame(width: 36, height: 36)
+                    if isBusy {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
                         Image(systemName: device.category.sfSymbol)
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(
-                                activeVisual
-                                    ? Color.white
-                                    : (device.online ? GlassPalette.primaryText(scheme) : GlassPalette.secondaryText(scheme))
-                            )
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(device.displayName)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(
-                                device.online
-                                    ? GlassPalette.primaryText(scheme)
-                                    : GlassPalette.secondaryText(scheme)
-                            )
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(
-                                    !device.online
-                                        ? GlassPalette.statusOffline
-                                        : (isOn == true ? GlassPalette.statusOnline : GlassPalette.statusOffline.opacity(0.65))
-                                )
-                                .frame(width: 6, height: 6)
-
-                            Text(subtitleText)
-                                .font(.system(size: 12))
-                                .monospacedDigit()
-                                .foregroundStyle(GlassPalette.secondaryText(scheme))
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
-
-                    Spacer(minLength: 0)
-
-                    if device.hasDetail && device.online {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(GlassPalette.secondaryText(scheme).opacity(0.72))
-                            .padding(.trailing, 2)
+                            .foregroundStyle(activeVisual ? Color.white : tileColor)
                     }
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
 
-            // Favorite star
-            if let onToggleFavorite {
-                Button(action: onToggleFavorite) {
-                    Image(systemName: isFavorite ? "star.fill" : "star")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(
-                            isFavorite
-                                ? Color.yellow
-                                : GlassPalette.secondaryText(scheme).opacity(0.72)
+                Spacer(minLength: 4)
+
+                if let onToggleFavorite {
+                    Button(action: onToggleFavorite) {
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(
+                                isFavorite
+                                    ? Color.yellow
+                                    : (activeVisual
+                                        ? Color.white.opacity(0.75)
+                                        : GlassPalette.secondaryText(scheme).opacity(0.72))
+                            )
+                            .padding(4)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(isFavorite ? "取消常用" : "设为常用")
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Text(device.displayName)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(
+                    activeVisual
+                        ? Color.white
+                        : (device.online
+                            ? GlassPalette.primaryText(scheme)
+                            : GlassPalette.secondaryText(scheme))
+                )
+                .lineLimit(2)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(subtitleText)
+                .font(.system(size: 11.5))
+                .monospacedDigit()
+                .foregroundStyle(
+                    activeVisual
+                        ? Color.white.opacity(0.85)
+                        : GlassPalette.secondaryText(scheme)
+                )
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.top, 2)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(
+                    activeVisual
+                        ? tileColor
+                        : GlassPalette.clearGlassFill(scheme, hovered: isHovered)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(
+                            Color.white.opacity(activeVisual ? 0.25 : (scheme == .dark ? 0.14 : 0.65)),
+                            lineWidth: 0.9
                         )
                 }
-                .buttonStyle(.plain)
-                .help(isFavorite ? "取消常用" : "设为常用")
-            }
-
-            // Right: quick power button
-            if device.canPower {
-                Button(action: onToggle) {
-                    ZStack {
-                        if isBusy {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Image(systemName: "power")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(
-                                    activeVisual
-                                        ? Color.white
-                                        : (device.online ? GlassPalette.primaryText(scheme) : GlassPalette.secondaryText(scheme))
-                                )
-                        }
-                    }
-                }
-                .buttonStyle(GlassIconButtonStyle(size: 32, highlighted: activeVisual))
-                .disabled(!device.online || isBusy)
-                .help(isOn == true ? "关闭" : "开启")
-            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 11)
-        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .frostedGlassCard(cornerRadius: 16, active: activeVisual, hovered: isHovered)
-        .scaleEffect(isPressed ? 0.985 : 1.0)
-        .opacity(device.online ? 1.0 : 0.72)
+        .scaleEffect(isPressed ? 0.97 : 1.0)
+        .opacity(device.online ? 1.0 : 0.62)
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.14)) {
                 isHovered = hovering
+            }
+        }
+        .onTapGesture {
+            guard device.online, !isBusy else { return }
+            if device.canPower {
+                onToggle()
+            } else if device.hasDetail {
+                onOpenDetail()
+            }
+        }
+        .onLongPressGesture(minimumDuration: 0.45) {
+            if device.hasDetail && device.online {
+                onOpenDetail()
             }
         }
         .simultaneousGesture(
@@ -165,5 +160,6 @@ struct DeviceCardView: View {
                 .onChanged { _ in isPressed = true }
                 .onEnded { _ in isPressed = false }
         )
+        .help(device.hasDetail ? "点按开关，长按详情" : "点按开关")
     }
 }
