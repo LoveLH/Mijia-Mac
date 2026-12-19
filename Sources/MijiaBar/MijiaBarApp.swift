@@ -85,16 +85,19 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     private func setupStatusItem() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         // 给 Thaw/Ice 等菜单栏管理器一个稳定标识，否则图标会被归入隐藏区且位置不保存
         statusItem.autosaveName = "HomePulseStatusItem"
         statusItem.isVisible = true
         guard let button = statusItem.button else { return }
         if let image = NSImage(systemSymbolName: "house.fill", accessibilityDescription: "HomePulse") {
-            let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+            let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
             let styled = image.withSymbolConfiguration(config) ?? image
             styled.isTemplate = true
+            styled.accessibilityDescription = "HomePulse"
             button.image = styled
+            button.imagePosition = .imageOnly
+            button.title = ""
         } else {
             button.title = "HP"
         }
