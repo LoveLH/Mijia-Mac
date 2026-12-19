@@ -54,6 +54,24 @@ _BATCH_SIZE = 15
 _SPEC_WORKERS = 6
 
 
+# 出厂英文默认名 -> 中文产品名（按 model 查表；用户改过名的设备不走这里）
+_MODEL_CN_NAMES = {
+    "lemesh.remote.ts6": "情景无线开关 K4",
+    "minij.washer.v20": "米家迷你波轮洗衣机 Pro 3kg",
+    "midr.watch.k65": "Redmi 手表 2",
+    "midjd.fridge.bf12s": "米家冰箱 Pro 双系统法式 513L",
+    "zhimi.humidifier.v1": "智米加湿器",
+    "lemesh.light.wy02": "WiFi 色温灯 C",
+    "xiaomi.aircondition.mc8": "米家空调 1.5匹 变频三级",
+    "xiaomi.kettle.mek01": "米家智能电热水瓶 5L",
+    "xiaomi.airc.h51h00": "米家空调 1匹 一级能效",
+    "hnjc.scales.tzc01": "多锐智能体脂秤",
+    "giot.remote.v52kwm": "V5 无线双键开关",
+    "cddz.remote.cdwx1": "九号一键无线开关",
+    "vchon.sensor_ht.mbs17": "MBoos 温湿度计 MBS-17",
+    "cddz.remote.cdwx8": "九号八键无线开关",
+}
+
 def _device_address(did: str) -> tuple[str, int | None]:
     match = re.fullmatch(r"(.+)\.s([0-9]+)", did)
     return (match[1], int(match[2])) if match else (did, None)
@@ -423,6 +441,10 @@ class BridgeService:
             name = str(d.get("name") or d["did"])
             if _has_cjk(name):
                 return name
+            cn = _MODEL_CN_NAMES.get(str(d.get("model") or ""))
+            if cn:
+                suffix = re.search(r"\s(\d+)$", name)
+                return f"{cn} {suffix[1]}" if suffix else cn
             # 英文名多为拆分子设备（开关通道等），手机上显示的是父设备中文名
             parent, ch = _device_address(str(d["did"]))
             parent_name = name_by_did.get(parent, "")
