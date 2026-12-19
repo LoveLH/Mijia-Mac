@@ -23,6 +23,7 @@ final class MijiaStore: ObservableObject {
     @Published var homes: [String] = []
     @Published var scenes: [MijiaScene] = []
     @Published var powerStates: [String: Bool] = [:]
+    @Published var vacuumStates: [String: String] = [:]
     @Published var metrics: [String: String] = [:]
     @Published var busyDeviceIds: Set<String> = []
     @Published var busySceneIds: Set<String> = []
@@ -326,6 +327,13 @@ final class MijiaStore: ObservableObject {
                 powerStates = next
             }
         }
+        let vacuumDids = devices.filter { $0.online && $0.category == .vacuum }.map(\.did)
+        if !vacuumDids.isEmpty {
+            if let res = try? await bridge.call(method: "vacuum_states", params: ["dids": vacuumDids]),
+               let raw = res["states"] as? [String: String] {
+                vacuumStates.merge(raw) { _, new in new }
+            }
+        }
         if !metricDids.isEmpty {
             if let res = try? await bridge.call(method: "read_metrics", params: ["dids": metricDids]),
                let rawMetrics = res["metrics"] as? [String: String] {
@@ -382,6 +390,8 @@ final class MijiaStore: ObservableObject {
                     params: ["did": device.did]
                 )
                 showToast(res["message"] as? String ?? "已执行")
+                try? await Task.sleep(for: .seconds(2))
+                await refreshLiveStates()
             } catch {
                 showToast("\(device.displayName) 控制失败：\(error.localizedDescription)", isError: true)
             }

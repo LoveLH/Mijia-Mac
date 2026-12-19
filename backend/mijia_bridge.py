@@ -1030,6 +1030,48 @@ class BridgeService:
         dev.run_action(name)
         return {"ok": True, "did": did}
 
+    def _vacuum_state_label(self, did: str, info: dict) -> str:
+        hardware = _device_address(did)[0]
+        for prop in info.get("properties", []) or []:
+            vlist = prop.get("value-list") or []
+            if not vlist:
+                continue
+            labels = {
+                opt.get("value"): str(
+                    opt.get("desc_zh_cn") or opt.get("description") or ""
+                )
+                for opt in vlist
+                if isinstance(opt, dict)
+            }
+            joined = " ".join(labels.values()).lower()
+            if not any(
+                k in joined
+                for k in ("清扫", "扫地", "sweep", "clean", "回充", "charging", "dock")
+            ):
+                continue
+            method = prop.get("method") or {}
+            if "siid" not in method:
+                continue
+            try:
+                rets = self._api.get_devices_prop([{"did": hardware, **method}])
+                value = (rets[0] or {}).get("value") if rets else None
+                label = labels.get(value, "")
+                if label:
+                    return label
+            except Exception:
+                continue
+        return ""
+
+    def vacuum_states(self, dids: list[str]) -> dict[str, Any]:
+        states: dict[str, str] = {}
+        for did in dids:
+            info = self._specs_for([did]).get(did)
+            if info:
+                label = self._vacuum_state_label(did, info)
+                if label:
+                    states[did] = label
+        return {"states": states}
+
     def vacuum_toggle(self, did: str) -> dict[str, Any]:
         """扫地机器人卡片点按：清扫中→回充，否则→开始清扫。"""
         if did not in self._device_index:
@@ -1162,6 +1204,8 @@ def main() -> int:
                 res = service.run_scene(params["scene_id"], params["home_id"])
             elif method == "run_action":
                 res = service.run_action(params["did"], params["siid"], params["aiid"])
+            elif method == "vacuum_states":
+                res = service.vacuum_states(params.get("dids") or [])
             elif method == "vacuum_toggle":
                 res = service.vacuum_toggle(params["did"])
             elif method == "speaker_command":

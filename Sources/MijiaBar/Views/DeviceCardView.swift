@@ -9,6 +9,7 @@ struct DeviceCardView: View {
     let isBusy: Bool
     let onToggle: () -> Void
     var onVacuumToggle: (() -> Void)? = nil
+    var vacuumState: String? = nil
     let onOpenDetail: () -> Void
     var isFavorite: Bool = false
     var onToggleFavorite: (() -> Void)? = nil
@@ -20,8 +21,16 @@ struct DeviceCardView: View {
     @State private var isHovered = false
     @State private var isPressed = false
 
+    private var vacuumSweeping: Bool {
+        guard device.category == .vacuum, let vacuumState else { return false }
+        let t = vacuumState.lowercased()
+        return (t.contains("清扫") || t.contains("扫地") || t.contains("拖地")
+            || t.contains("sweep") || t.contains("cleaning"))
+            && !t.contains("暂停") && !t.contains("pause")
+    }
+
     private var activeVisual: Bool {
-        device.online && (isOn == true)
+        device.online && (isOn == true || vacuumSweeping)
     }
 
     private var tileColor: Color {
@@ -50,6 +59,9 @@ struct DeviceCardView: View {
     private var subtitleText: String {
         if !device.online {
             return "\(homePrefix)\(device.roomName) · 离线"
+        }
+        if device.category == .vacuum, let vacuumState, !vacuumState.isEmpty {
+            return "\(homePrefix)\(device.roomName) · \(vacuumState)"
         }
         if let metricText, !metricText.isEmpty {
             return "\(homePrefix)\(device.roomName) · \(metricText)"

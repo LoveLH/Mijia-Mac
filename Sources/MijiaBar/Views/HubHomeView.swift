@@ -82,6 +82,7 @@ struct HubHomeView: View {
                                     isBusy: store.busyDeviceIds.contains(device.did),
                                     onToggle: { store.togglePower(for: device) },
                                 onVacuumToggle: { store.vacuumToggle(for: device) },
+                                vacuumState: store.vacuumStates[device.did],
                                     onOpenDetail: {
                                         store.openDeviceDetail(for: device)
                                     },
