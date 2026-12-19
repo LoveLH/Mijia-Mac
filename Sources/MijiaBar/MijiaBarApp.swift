@@ -111,7 +111,7 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
 
         let initialSize = hostingView.fittingSize
         panel = FloatingGlassPanel(
-            contentRect: NSRect(origin: .zero, size: NSSize(width: 384, height: max(180, initialSize.height))),
+            contentRect: NSRect(origin: .zero, size: NSSize(width: 384, height: max(120, initialSize.height))),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -270,7 +270,7 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         hostingView.layoutSubtreeIfNeeded()
         let fitting = hostingView.fittingSize
         let panelWidth: CGFloat = 384
-        let panelHeight = min(660, max(180, fitting.height))
+        let panelHeight = min(660, max(120, fitting.height))
         var frame = panel.frame
         let topY = frame.maxY
         frame.size = NSSize(width: panelWidth, height: panelHeight)
@@ -280,10 +280,11 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     private func showPanelNearStatusItem() {
+        hostingView.setFrameSize(NSSize(width: 384, height: hostingView.frame.height))
         hostingView.layoutSubtreeIfNeeded()
         let fitting = hostingView.fittingSize
         let panelWidth: CGFloat = 384
-        let panelHeight = min(660, max(180, fitting.height))
+        let panelHeight = min(660, max(120, fitting.height))
 
         let mouseScreen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
         let fallbackScreen = mouseScreen ?? NSScreen.main ?? NSScreen.screens.first
@@ -336,10 +337,6 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         )
         showItem.target = self
         menu.addItem(showItem)
-
-        let wifiItem = NSMenuItem(title: "中兴 F50 Pro", action: #selector(menuOpenWifi), keyEquivalent: "")
-        wifiItem.target = self
-        menu.addItem(wifiItem)
 
         let mijiaItem = NSMenuItem(title: "米家", action: #selector(menuOpenMijia), keyEquivalent: "")
         mijiaItem.target = self

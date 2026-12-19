@@ -6,11 +6,6 @@ struct HubHomeView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            WifiHubCard(
-                snapshot: store.wifiSnapshot,
-                onOpen: { store.openRoute(.wifi) }
-            )
-
             MijiaHubCard(
                 viewState: store.viewState,
                 onlineCount: store.devices.filter(\.online).count,
