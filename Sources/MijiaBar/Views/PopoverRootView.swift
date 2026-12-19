@@ -24,9 +24,6 @@ struct PopoverRootView: View {
                 if let detailDevice = store.activeDetailDevice {
                     DeviceDetailSheet(device: detailDevice, store: store)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
-                } else if store.route == .wifi {
-                    WifiDetailView(store: store)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 } else if store.route == .mijia {
                     VStack(spacing: 12) {
                         mijiaHeaderBar
@@ -163,7 +160,6 @@ struct PopoverRootView: View {
             Button {
                 showMoreMenu = false
                 Task {
-                    await store.refreshWifiStatus()
                     if case .ready = store.viewState {
                         await store.loadDevicesAndScenes()
                     }

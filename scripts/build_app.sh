@@ -26,7 +26,6 @@ mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}/backend"
 cp "${BIN_PATH}" "${MACOS_DIR}/${APP_NAME}"
 chmod +x "${MACOS_DIR}/${APP_NAME}"
 cp "${ROOT_DIR}/backend/mijia_bridge.py" "${RESOURCES_DIR}/backend/mijia_bridge.py"
-cp "${ROOT_DIR}/backend/wifi_monitor.py" "${RESOURCES_DIR}/backend/wifi_monitor.py"
 rm -rf "${RESOURCES_DIR}/backend/__pycache__"
 if [[ -f "${ROOT_DIR}/assets/AppIcon.icns" ]]; then
     cp "${ROOT_DIR}/assets/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Newline-delimited JSON-RPC 2.0 bridge between HomePulse (Swift), mijiaAPI, and ZTE/Seecom WiFi monitor."""
+"""Newline-delimited JSON-RPC 2.0 bridge between HomePulse (Swift) and mijiaAPI."""
 
 from __future__ import annotations
 
@@ -26,8 +26,6 @@ from mijiaAPI import (
 )
 from mijiaAPI.devices import DevAction, DevProp
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from wifi_monitor import WifiMonitorService
 
 
 class _TimeoutRequests:
@@ -329,7 +327,6 @@ class BridgeService:
         self._device_cache: dict[str, mijiaDevice] = {}
         self._panel_parents: set[str] = set()
         self._home_ids: dict[str, str] | None = None
-        self._wifi = WifiMonitorService()
 
     @staticmethod
     def _init_api() -> mijiaAPI:
@@ -1044,25 +1041,6 @@ def main() -> int:
                 res = service.run_scene(params["scene_id"], params["home_id"])
             elif method == "speaker_command":
                 res = service.speaker_command(params["did"], params["text"])
-            elif method == "wifi_status":
-                res = service._wifi.get_status()
-            elif method == "wifi_speedtest":
-                res = service._wifi.run_speedtest()
-            elif method == "wifi_switch_carrier":
-                res = service._wifi.switch_carrier(str(params.get("target") or ""))
-            elif method == "wifi_cloud_config":
-                res = service._wifi.configure_cloud(
-                    raw_input=str(params.get("raw_input") or ""),
-                    shortcode=str(params.get("shortcode") or ""),
-                    clear=bool(params.get("clear", False)),
-                )
-            elif method == "wifi_cloud_refresh":
-                res = service._wifi.refresh_cloud()
-            elif method == "wifi_manual_sync":
-                res = service._wifi.manual_sync(
-                    used_gb=float(params["used_gb"]),
-                    total_gb=float(params.get("total_gb", 200.0)),
-                )
             else:
                 raise ValueError(f"Unknown method: {method}")
             send({"id": req_id, "result": res})

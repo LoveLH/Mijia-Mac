@@ -95,7 +95,7 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
         } else {
             button.title = "HP"
         }
-        button.toolTip = "HomePulse · 米家 & 随身WiFi 监控 (⌥⌘M)"
+        button.toolTip = "HomePulse · 米家 (⌥⌘M)"
         button.target = self
         button.action = #selector(onStatusBarClick(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -238,14 +238,9 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
             .combineLatest(store.$activeDetailData, store.$isDetailLoading)
             .map { _ in () }
 
-        let wifiStream = store.$wifiSnapshot
-            .removeDuplicates { $0?.router.connected == $1?.router.connected && ($0 != nil) == ($1 != nil) }
-            .map { _ in () }
-            .merge(with: store.$wifiLayoutTick.map { _ in () })
 
         baseStream
             .merge(with: detailStream)
-            .merge(with: wifiStream)
             .receive(on: RunLoop.main)
             .sink { [weak self] in
                 guard let self, self.panel.isVisible else { return }
@@ -255,18 +250,11 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
-        store.$wifiSnapshot
-            .combineLatest(store.$devices)
+        store.$devices
             .receive(on: RunLoop.main)
-            .sink { [weak self] snap, devices in
+            .sink { [weak self] devices in
                 guard let self, let button = self.statusItem.button else { return }
                 var parts: [String] = ["HomePulse"]
-                if let snap {
-                    if snap.router.connected {
-                        parts.append(String(format: "%@%@ ↓%.1fM", snap.router.carrier.short, snap.router.networkType, snap.router.rxMbps))
-                    }
-                    parts.append(String(format: "%.1f/%.0fG", snap.cycle.estimatedUsedGb, snap.cycle.totalGb))
-                }
                 let online = devices.filter(\.online).count
                 if online > 0 {
                     parts.append("米家\(online)台在线")
@@ -385,12 +373,6 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor @objc private func menuTogglePanel() { togglePanel() }
-    @MainActor @objc private func menuOpenWifi() {
-        store.openRoute(.wifi)
-        if !panel.isVisible {
-            showPanelNearStatusItem()
-        }
-    }
     @MainActor @objc private func menuOpenMijia() {
         store.openRoute(.mijia)
         if !panel.isVisible {
@@ -399,7 +381,6 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
     }
     @MainActor @objc private func menuRefresh() {
         Task {
-            await store.refreshWifiStatus()
             await store.loadDevicesAndScenes()
         }
     }
