@@ -6,6 +6,8 @@ struct PopoverRootView: View {
     let onQuit: () -> Void
 
     @State private var showMoreMenu = false
+    @State private var isEditingOrder = false
+    @State private var draggingDid: String?
     @State private var showHomeMenu = false
 
     private let gridColumns = [
@@ -272,6 +274,20 @@ struct PopoverRootView: View {
 
             if case .ready = store.viewState {
                 Button {
+                    isEditingOrder.toggle()
+                } label: {
+                    Image(systemName: isEditingOrder ? "checkmark" : "pencil")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(
+                            isEditingOrder ? Color.white : GlassPalette.primaryText(scheme)
+                        )
+                }
+                .buttonStyle(GlassIconButtonStyle(size: 28, highlighted: isEditingOrder))
+                .help(isEditingOrder ? "完成排序" : "编辑顺序（拖动卡片）")
+            }
+
+            if case .ready = store.viewState {
+                Button {
                     showHomeMenu = false
                     Task { await store.loadDevicesAndScenes() }
                 } label: {
@@ -500,8 +516,20 @@ struct PopoverRootView: View {
                             onToggle: { store.togglePower(for: device) },
                             onOpenDetail: { store.openDeviceDetail(for: device) },
                             isFavorite: store.isFavorite(device),
-                            onToggleFavorite: { store.toggleFavorite(device) }
+                            onToggleFavorite: { store.toggleFavorite(device) },
+                            isEditing: isEditingOrder
                         )
+                        .onDrag {
+                            guard isEditingOrder else { return NSItemProvider() }
+                            guard isEditingOrder else { return NSItemProvider() }
+                                draggingDid = device.did
+                            return NSItemProvider(object: device.did as NSString)
+                        }
+                        .onDrop(of: [.text], delegate: DeviceDropDelegate(
+                            targetDid: device.did,
+                            draggingDid: $draggingDid,
+                            store: store
+                        ))
                     }
                 }
             } else {
@@ -516,8 +544,18 @@ struct PopoverRootView: View {
                                 onToggle: { store.togglePower(for: device) },
                                 onOpenDetail: { store.openDeviceDetail(for: device) },
                                 isFavorite: store.isFavorite(device),
-                                onToggleFavorite: { store.toggleFavorite(device) }
+                                onToggleFavorite: { store.toggleFavorite(device) },
+                                isEditing: isEditingOrder
                             )
+                            .onDrag {
+                                draggingDid = device.did
+                                return NSItemProvider(object: device.did as NSString)
+                            }
+                            .onDrop(of: [.text], delegate: DeviceDropDelegate(
+                                targetDid: device.did,
+                                draggingDid: $draggingDid,
+                                store: store
+                            ))
                         }
                     }
                     .padding(.vertical, 2)
@@ -618,5 +656,32 @@ private struct GlassMenuRow: View {
         .onHover { hovering in
             isHovered = hovering
         }
+    }
+}
+
+/// 编辑顺序时拖动卡片落到目标卡片上即重排（实时换位）。
+struct DeviceDropDelegate: DropDelegate {
+    let targetDid: String
+    @Binding var draggingDid: String?
+    let store: MijiaStore
+
+    func dropEntered(info: DropInfo) {
+        guard let draggingDid, draggingDid != targetDid else { return }
+        withAnimation(.easeInOut(duration: 0.18)) {
+            store.moveDevice(
+                draggedDid: draggingDid,
+                onto: targetDid,
+                in: store.filteredDevices
+            )
+        }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingDid = nil
+        return true
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
     }
 }

@@ -11,6 +11,7 @@ struct DeviceCardView: View {
     let onOpenDetail: () -> Void
     var isFavorite: Bool = false
     var onToggleFavorite: (() -> Void)? = nil
+    var isEditing: Bool = false
 
     @State private var isHovered = false
     @State private var isPressed = false
@@ -142,8 +143,17 @@ struct DeviceCardView: View {
                 isHovered = hovering
             }
         }
+        .overlay {
+            if isEditing {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(
+                        GlassPalette.accent(scheme),
+                        style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
+                    )
+            }
+        }
         .onTapGesture {
-            guard device.online, !isBusy else { return }
+            guard !isEditing, device.online, !isBusy else { return }
             if device.canPower {
                 onToggle()
             } else if device.hasDetail {

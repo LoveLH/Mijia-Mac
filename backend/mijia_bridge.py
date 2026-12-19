@@ -72,6 +72,46 @@ _MODEL_CN_NAMES = {
     "cddz.remote.cdwx8": "九号八键无线开关",
 }
 
+_CN_NAME_CACHE_PATH = Path.home() / ".config" / "mijia-api" / "cn_names.json"
+_cn_name_cache: dict[str, str] | None = None
+_cn_name_lock = threading.Lock()
+
+
+def _official_cn_name(model: str) -> str:
+    """官方产品百科接口按 model 查中文产品名，结果落盘缓存（失败也缓存空串）。"""
+    global _cn_name_cache
+    if not model:
+        return ""
+    with _cn_name_lock:
+        if _cn_name_cache is None:
+            try:
+                _cn_name_cache = json.loads(_CN_NAME_CACHE_PATH.read_text())
+            except Exception:
+                _cn_name_cache = {}
+        if model in _cn_name_cache:
+            return _cn_name_cache[model]
+    title = ""
+    try:
+        resp = _requests.get(
+            "https://home.mi.com/cgi-op/api/v1/baike/v2/introduction",
+            params={"model": model, "region": "cn"},
+            timeout=5,
+        )
+        data = resp.json()
+        if data.get("code") == 0:
+            title = str((data.get("data") or {}).get("title") or "")
+            title = re.sub(r"(使用)?说明书$", "", title).strip()
+    except Exception:
+        title = ""
+    with _cn_name_lock:
+        _cn_name_cache[model] = title
+        try:
+            _CN_NAME_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            _CN_NAME_CACHE_PATH.write_text(json.dumps(_cn_name_cache, ensure_ascii=False))
+        except Exception:
+            pass
+    return title
+
 def _device_address(did: str) -> tuple[str, int | None]:
     match = re.fullmatch(r"(.+)\.s([0-9]+)", did)
     return (match[1], int(match[2])) if match else (did, None)
@@ -441,7 +481,9 @@ class BridgeService:
             name = str(d.get("name") or d["did"])
             if _has_cjk(name):
                 return name
-            cn = _MODEL_CN_NAMES.get(str(d.get("model") or ""))
+            cn = _official_cn_name(str(d.get("model") or "")) or _MODEL_CN_NAMES.get(
+                str(d.get("model") or "")
+            )
             if cn:
                 suffix = re.search(r"\s(\d+)$", name)
                 return f"{cn} {suffix[1]}" if suffix else cn

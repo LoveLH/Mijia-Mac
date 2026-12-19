@@ -52,7 +52,7 @@ final class MijiaStore: ObservableObject {
     }
 
     var favoriteDevices: [MijiaDevice] {
-        devices.filter { favoriteIds.contains($0.did) }
+        ordered(devices.filter { favoriteIds.contains($0.did) })
     }
 
     func isFavorite(_ device: MijiaDevice) -> Bool {
@@ -68,6 +68,36 @@ final class MijiaStore: ObservableObject {
         NotificationCenter.default.post(
             name: Notification.Name("HomePulsePanelResize"), object: nil
         )
+    }
+
+    @Published var deviceOrder: [String] = UserDefaults.standard.stringArray(
+        forKey: "deviceOrder"
+    ) ?? [] {
+        didSet {
+            UserDefaults.standard.set(deviceOrder, forKey: "deviceOrder")
+        }
+    }
+
+    func ordered(_ list: [MijiaDevice]) -> [MijiaDevice] {
+        let rank = Dictionary(
+            uniqueKeysWithValues: deviceOrder.enumerated().map { ($1, $0) }
+        )
+        return list.sorted {
+            (rank[$0.did] ?? Int.max) < (rank[$1.did] ?? Int.max)
+        }
+    }
+
+    /// 把 dragged 设备移到 target 设备的位置（按当前可见列表顺序重排并落盘）。
+    func moveDevice(draggedDid: String, onto targetDid: String, in visible: [MijiaDevice]) {
+        guard draggedDid != targetDid else { return }
+        var ids = visible.map(\.did)
+        guard let from = ids.firstIndex(of: draggedDid),
+              let to = ids.firstIndex(of: targetDid) else { return }
+        ids.remove(at: from)
+        ids.insert(draggedDid, at: to)
+        // 可见列表之外的设备保持原相对顺序，追加在后
+        let rest = deviceOrder.filter { !ids.contains($0) }
+        deviceOrder = ids + rest
     }
 
     @Published var toast: ToastMessage?
@@ -623,9 +653,9 @@ final class MijiaStore: ObservableObject {
 
     var filteredDevices: [MijiaDevice] {
         if selectedTab == MijiaStore.scenesTab { return [] }
-        return scopedDevices.filter {
+        return ordered(scopedDevices.filter {
             selectedTab == MijiaStore.allRooms || $0.roomName == selectedTab
-        }
+        })
     }
 
     var filteredScenes: [MijiaScene] {
