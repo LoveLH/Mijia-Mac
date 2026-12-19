@@ -128,6 +128,17 @@ final class MijiaBarAppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     private func setupMonitors() {
+        NotificationCenter.default.addObserver(
+            forName: Notification.Name("HomePulsePanelResize"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self, self.panel.isVisible else { return }
+            DispatchQueue.main.async {
+                self.updatePanelFramePreservingTop()
+            }
+        }
+
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] _ in

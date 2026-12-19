@@ -52,6 +52,7 @@ struct PopoverRootView: View {
             }
             .padding(16)
             .frame(width: 384)
+            .frame(minHeight: (showMoreMenu || showHomeMenu) ? 292 : 0, alignment: .top)
             .liquidGlassPanel(cornerRadius: 20)
 
             // Click-outside dismissal layer for custom glass menus
@@ -121,6 +122,12 @@ struct PopoverRootView: View {
         .animation(.easeOut(duration: 0.15), value: showMoreMenu)
         .animation(.easeOut(duration: 0.15), value: showHomeMenu)
         .animation(.easeOut(duration: 0.16), value: store.toast?.id)
+        .onChange(of: showMoreMenu) { _, _ in
+            NotificationCenter.default.post(name: Notification.Name("HomePulsePanelResize"), object: nil)
+        }
+        .onChange(of: showHomeMenu) { _, _ in
+            NotificationCenter.default.post(name: Notification.Name("HomePulsePanelResize"), object: nil)
+        }
         .onChange(of: store.route) { _, _ in
             showMoreMenu = false
             showHomeMenu = false
