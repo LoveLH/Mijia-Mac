@@ -210,12 +210,8 @@ struct DeviceCardView: View {
             }
         }
         .onTapGesture {
-            guard !isEditing, device.online, !isBusy else { return }
-            if device.canPower {
-                onToggle()
-            } else if device.hasDetail {
-                onOpenDetail()
-            }
+            guard !isEditing, device.online, !isBusy, device.canPower else { return }
+            onToggle()
         }
         .onLongPressGesture(minimumDuration: 0.45) {
             if device.hasDetail && device.online {

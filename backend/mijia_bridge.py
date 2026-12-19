@@ -560,10 +560,15 @@ class BridgeService:
             channels = channels_by_parent.get(did, [])
             spec = specs.get(did)
             on_method = _find_on_method(spec) if spec and not channels else None
+            category = _infer_category(model, spec_type)
             can_power = bool(
-                on_method is not None
-                and not channels
+                not channels
                 and not _is_status_candidate(model, spec_type)
+                and (
+                    on_method is not None
+                    or category
+                    in {"light", "ac", "plug", "switch", "fan", "purifier", "heater"}
+                )
             )
             light_props = _extract_light_props(spec) if _is_light(model, spec_type) else {}
             has_detail = bool(
@@ -592,7 +597,7 @@ class BridgeService:
                     "room_name": room_name,
                     "online": bool(d.get("isOnline", False)),
                     "spec_type": spec_type,
-                    "category": _infer_category(model, spec_type),
+                    "category": category,
                     "can_power": can_power,
                     "is_light": _is_light(model, spec_type),
                     "has_light_controls": bool(light_props),
