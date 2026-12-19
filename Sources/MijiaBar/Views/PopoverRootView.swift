@@ -520,6 +520,13 @@ struct PopoverRootView: View {
                             onMoveLeft: { store.moveDeviceBy(did: device.did, offset: -1, in: store.filteredDevices) },
                             onMoveRight: { store.moveDeviceBy(did: device.did, offset: 1, in: store.filteredDevices) }
                         )
+                        .dropDestination(for: String.self) { items, _ in
+                            guard let dragged = items.first else { return false }
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                store.moveDevice(draggedDid: dragged, onto: device.did, in: store.filteredDevices)
+                            }
+                            return true
+                        }
                     }
                 }
             } else {
@@ -539,6 +546,13 @@ struct PopoverRootView: View {
                                 onMoveLeft: { store.moveDeviceBy(did: device.did, offset: -1, in: store.filteredDevices) },
                                 onMoveRight: { store.moveDeviceBy(did: device.did, offset: 1, in: store.filteredDevices) }
                             )
+                            .dropDestination(for: String.self) { items, _ in
+                                guard let dragged = items.first else { return false }
+                                withAnimation(.easeInOut(duration: 0.18)) {
+                                    store.moveDevice(draggedDid: dragged, onto: device.did, in: store.filteredDevices)
+                                }
+                                return true
+                            }
                         }
                     }
                     .padding(.vertical, 2)

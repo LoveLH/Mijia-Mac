@@ -56,6 +56,28 @@ struct DeviceCardView: View {
     }
 
     var body: some View {
+        if isEditing {
+            cardBody.draggable(device.did) { dragPreview }
+        } else {
+            cardBody
+        }
+    }
+
+    private var dragPreview: some View {
+        HStack(spacing: 8) {
+            Image(systemName: device.category.sfSymbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tileColor)
+            Text(device.displayName)
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var cardBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 ZStack {
@@ -197,7 +219,7 @@ struct DeviceCardView: View {
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { _ in isPressed = true }
+                .onChanged { _ in if !isEditing { isPressed = true } }
                 .onEnded { _ in isPressed = false }
         )
         .help(device.hasDetail ? "点按开关，长按详情" : "点按开关")

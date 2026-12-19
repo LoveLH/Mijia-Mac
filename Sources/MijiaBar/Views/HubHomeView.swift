@@ -81,6 +81,17 @@ struct HubHomeView: View {
                                         )
                                     }
                                 )
+                                .dropDestination(for: String.self) { items, _ in
+                                    guard let dragged = items.first else { return false }
+                                    withAnimation(.easeInOut(duration: 0.18)) {
+                                        store.moveDevice(
+                                            draggedDid: dragged,
+                                            onto: device.did,
+                                            in: store.favoriteDevices
+                                        )
+                                    }
+                                    return true
+                                }
                             }
                         }
                         .padding(.vertical, 2)
