@@ -68,6 +68,7 @@ struct HubHomeView: View {
                                     isFavorite: true,
                                     onToggleFavorite: { store.toggleFavorite(device) },
                                     isEditing: isEditingFavorites,
+                                    showHomeName: true,
                                     onMoveLeft: {
                                         store.moveDeviceBy(
                                             did: device.did, offset: -1,

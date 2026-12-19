@@ -12,6 +12,7 @@ struct DeviceCardView: View {
     var isFavorite: Bool = false
     var onToggleFavorite: (() -> Void)? = nil
     var isEditing: Bool = false
+    var showHomeName: Bool = false
     var onMoveLeft: (() -> Void)? = nil
     var onMoveRight: (() -> Void)? = nil
 
@@ -39,20 +40,24 @@ struct DeviceCardView: View {
         }
     }
 
+    private var homePrefix: String {
+        showHomeName && !device.homeName.isEmpty ? "\(device.homeName) · " : ""
+    }
+
     private var subtitleText: String {
         if !device.online {
-            return "\(device.roomName) · 离线"
+            return "\(homePrefix)\(device.roomName) · 离线"
         }
         if let metricText, !metricText.isEmpty {
-            return "\(device.roomName) · \(metricText)"
+            return "\(homePrefix)\(device.roomName) · \(metricText)"
         }
         if isOn == true {
-            return "\(device.roomName) · 已开启"
+            return "\(homePrefix)\(device.roomName) · 已开启"
         }
         if isOn == false {
-            return "\(device.roomName) · 已关闭"
+            return "\(homePrefix)\(device.roomName) · 已关闭"
         }
-        return device.roomName
+        return "\(homePrefix)\(device.roomName)"
     }
 
     var body: some View {
